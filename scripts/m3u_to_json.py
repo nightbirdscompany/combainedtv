@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-import json, re, sys, urllib.request
+import json, re, os, sys, urllib.request
 from collections import OrderedDict
 
-M3U_URL = "https://raw.githubusercontent.com/sm-monirulislam/SM-IPTV/refs/heads/main/Combined_Live_TV.m3u"
+M3U_URL  = "https://raw.githubusercontent.com/sm-monirulislam/SM-IPTV/refs/heads/main/Combined_Live_TV.m3u"
 OUT_FILE = "data/channels.json"
 
 def guess_link_type(url: str) -> str:
     u = url.lower()
     if "opplex" in u: return "opplex"
     if "aynaott" in u: return "aynaott"
-    if "ncare" in u: return "ncare"
+    if "ncare"  in u: return "ncare"
     if "jagobd" in u: return "jagobd"
     if "yupp" in u or "akamaized" in u: return "cdn"
     if "tangotv" in u: return "tangotv"
@@ -19,16 +19,15 @@ def guess_link_type(url: str) -> str:
 
 def norm_group(g: str) -> str:
     g = (g or "").strip()
-    # fix common typos in the source playlist
-    fixes = {"Bnagla": "Bangla", "Discover Pikstan": "Discover Pakistan"}
+    fixes = {"Bnagla": "Bangla"}
     return fixes.get(g, g) or "Other"
 
 def parse_m3u(text: str):
-    channels = OrderedDict()  # key: (group, name) -> dict
+    channels = OrderedDict()
     lines = text.splitlines()
     i = 0
     extinf_re = re.compile(r'#EXTINF:-1(.*),(.*)$')
-    attr_re = re.compile(r'([\w-]+)="([^"]*)"')
+    attr_re   = re.compile(r'([\w-]+)="([^"]*)"')
 
     while i < len(lines):
         line = lines[i].strip()
@@ -37,11 +36,10 @@ def parse_m3u(text: str):
             if not m:
                 i += 1; continue
             attrs = dict(attr_re.findall(m.group(1)))
-            name = (attrs.get("tvg-name") or m.group(2)).strip()
-            logo = attrs.get("tvg-logo", "").strip()
+            name  = (attrs.get("tvg-name") or m.group(2)).strip()
+            logo  = attrs.get("tvg-logo", "").strip()
             group = norm_group(attrs.get("group-title", "Other"))
 
-            # find next non-comment line = URL
             i += 1
             url = ""
             while i < len(lines):
@@ -49,7 +47,6 @@ def parse_m3u(text: str):
                 if nxt and not nxt.startswith("#"):
                     url = nxt; break
                 i += 1
-
             if not url:
                 i += 1; continue
 
@@ -61,7 +58,6 @@ def parse_m3u(text: str):
                     "group_title": group,
                     "channel_links": []
                 }
-            # avoid duplicate URLs
             if all(l["channel_url"] != url for l in channels[key]["channel_links"]):
                 channels[key]["channel_links"].append({
                     "link_title": name,
@@ -79,8 +75,10 @@ def main():
         text = r.read().decode("utf-8", errors="ignore")
 
     data = parse_m3u(text)
-    print(f"Parsed {len(data)} channels, {sum(len(c['channel_links']) for c in data)} links")
+    print(f"Parsed {len(data)} channels, "
+          f"{sum(len(c['channel_links']) for c in data)} links")
 
+    os.makedirs(os.path.dirname(OUT_FILE) or ".", exist_ok=True)
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(f"Wrote {OUT_FILE}")
